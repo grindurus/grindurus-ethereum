@@ -308,6 +308,42 @@ contract GrindersTest is GRAIFixture {
         assertEq(grinders.custodianImplementations(cowKind), address(customImpl));
     }
 
+    function test_SetToreador_thenMigrateOpsSeatNfts() public {
+        address nextToreador = makeAddr("nextToreador");
+        // Fixture initializes Grinders with toreador = admin.
+        assertEq(grinders.toreador(), admin);
+
+        vm.startPrank(admin);
+        grinders.mint(cowKind, address(0), address(usdc), address(weth)); // → admin via zero remap
+        grinders.mint(lifiKind, admin, address(usdc), address(weth));
+        grinders.mint(cowKind, bob, address(usdc), address(weth)); // other holder — must stay
+        vm.stopPrank();
+
+        assertEq(grinders.ownerOf(0), admin);
+        assertEq(grinders.ownerOf(1), admin);
+        assertEq(grinders.ownerOf(2), bob);
+
+        vm.prank(admin);
+        grinders.setToreador(nextToreador);
+
+        // Role flips immediately; NFTs stay until batched migrate.
+        assertEq(grinders.toreador(), nextToreador);
+        assertEq(grinders.ownerOf(0), admin);
+        assertEq(grinders.ownerOf(1), admin);
+
+        vm.prank(admin);
+        assertEq(grinders.migrate(admin, 1), 1);
+        assertEq(grinders.ownerOf(0), nextToreador);
+        assertEq(grinders.balanceOf(admin), 1);
+
+        vm.prank(admin);
+        assertEq(grinders.migrate(admin, type(uint256).max), 1);
+        assertEq(grinders.ownerOf(1), nextToreador);
+        assertEq(grinders.ownerOf(2), bob);
+        assertEq(grinders.balanceOf(admin), 0);
+        assertEq(grinders.balanceOf(nextToreador), 2);
+    }
+
     function test_UpgradePreservesState() public {
         usdc.mint(address(grinders), 10e6);
         vm.deal(address(grinders), 1 ether);

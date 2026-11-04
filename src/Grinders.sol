@@ -39,11 +39,11 @@ library GrinderArt {
 
     /// @dev Inlined into `Grinders` (internal library — no separate deploy / link).
     function tokenJson(uint256 tokenId, address custodian, bytes32 kind) internal view returns (string memory) {
-        uint256 s = uint256(keccak256(abi.encodePacked("grindurus.grinder", block.chainid, tokenId, kind)));
+        uint256 s = uint256(keccak256(abi.encodePacked("grinder.custodian", block.chainid, tokenId, kind)));
         return string.concat(
-            '{"name":"Grindurus Custodian #',
+            '{"name":"Grinder Custodian #',
             tokenId.toString(),
-            '","description":"On-chain Grindurus logo NFT for GRAI custodians.","image":"data:image/svg+xml;base64,',
+            '","description":"Onchain Grinder logo NFT for GRAI custodians.","image":"data:image/svg+xml;base64,',
             Base64.encode(bytes(_svg(s))),
             '","attributes":[{"trait_type":"Custodian ID","value":',
             tokenId.toString(),
@@ -232,11 +232,31 @@ contract Grinders is IGrinders, ERC721EnumerableUpgradeable, UUPSUpgradeable {
 
     //////////////////// ONLY OWNER ////////////////////
 
-    /// @notice Set the ops `toreador` (protocol owner only).
+    /// @notice Set the ops `toreador` (protocol owner only). Role only — no NFT moves.
+    /// @dev Drain the previous seat with `migrate` (batched if gas-limited).
     function setToreador(address toreador_) public {
         _onlyOwner();
         if (toreador_ == address(0)) revert ZeroAddress();
         toreador = toreador_;
+    }
+
+    /// @notice Move up to `max` Grinder NFTs from `from` → current `toreador` (owner only).
+    /// @dev Intended for ops-seat handoff after `setToreador`. Always takes enumerable index 0
+    ///      so the loop stays gas-stable; call again until `balanceOf(from)==0`.
+    function migrate(address from, uint256 max) public returns (uint256 moved) {
+        _onlyOwner();
+        if (from == address(0)) revert ZeroAddress();
+        address to = toreador;
+        if (from == to || max == 0) return 0;
+
+        moved = balanceOf(from);
+        if (moved > max) moved = max;
+        for (uint256 i; i < moved;) {
+            _transfer(from, to, tokenOfOwnerByIndex(from, 0));
+            unchecked {
+                ++i;
+            }
+        }
     }
 
     /// @notice Set the inactivity window for the liquidation heartbeat (1–30 days).

@@ -69,8 +69,13 @@ interface IGrinders is IERC721Enumerable, IERC1046 {
     ///         `mint` / `register` / `setAssets` are owner-gated.
     function toreador() external view returns (address);
 
-    /// @notice Set the ops `toreador` (protocol owner only).
+    /// @notice Set the ops `toreador` (protocol owner only). Role only — no NFT moves.
     function setToreador(address toreador_) external;
+
+    /// @notice Move up to `max` Grinder NFTs from `from` to the current `toreador` (owner only).
+    /// @dev After `setToreador`, call with the previous ops address (repeat until `balanceOf(from)==0`
+    ///      if a single tx would OOG). Returns how many tokens were transferred.
+    function migrate(address from, uint256 max) external returns (uint256 moved);
 
     /// @notice The GRAI token this yield pool backs.
     function grai() external view returns (IGRAI);
